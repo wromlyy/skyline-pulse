@@ -1,6 +1,5 @@
 import * as T from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { anchor, impact, rope, v as velocity } from "./movement";
 import { paint, V } from "./city";
 export async function suit() {
   const model = (await new GLTFLoader().loadAsync("./suit.glb?v=2")).scene;
@@ -85,9 +84,6 @@ export async function suit() {
     spine.add(m);
   }
   const hand = joint("elbow2");
-  const shoulder = joint("arm2");
-  const localAim = new V(),
-    down = new V(0, -1, 0);
   const wrist = () => hand.localToWorld(new V(0, -0.35, 0));
   function pose(
     dt: number,
@@ -102,10 +98,6 @@ export async function suit() {
     combo: number,
     menu: boolean,
   ) {
-    const brace = menu ? 0 : impact;
-    const arc = swing
-      ? Math.atan2(velocity.y, Math.hypot(velocity.x, velocity.z) + 0.01)
-      : 0;
     const step = Math.sin(time * 12),
       run = Math.min(1, speed / 7),
       k = 1 - Math.exp(-dt * 16),
@@ -119,21 +111,12 @@ export async function suit() {
       0.94 +
       Math.sin(time * 3) * 0.009 -
       (air ? 0.065 : Math.abs(step) * run * 0.045) -
-      dodge * 0.27 -
-      brace * 0.235;
+      dodge * 0.27;
     rot(
       spine,
-      menu
-        ? -0.09
-        : climb
-          ? -0.21
-          : swing
-            ? -0.29 + arc * 0.54
-            : air
-              ? -0.6 + Math.min(0, velocity.y) * 0.012
-              : -0.09 - run * 0.24 - brace * 0.51,
+      menu ? -0.11 : swing ? -0.35 : air ? -0.62 : -0.12 - run * 0.25,
       dodge * 3 + punch * (combo % 2 ? 0.7 : -0.7) + (menu ? 0.32 : 0),
-      swing ? 0.1 + Math.min(rope.tension * 0.001, 0.14) : 0,
+      swing ? 0.24 : 0,
     );
     rot(
       head,
@@ -145,55 +128,42 @@ export async function suit() {
       let s = i - 1,
         v = step * s * run,
         strike = combo % 2 === i / 2 ? punch : 0;
-      if (!(swing && i === 2))
-        rot(
-          joint("arm" + i),
-          swing && i === 2
-            ? 2.86
-            : climb
-              ? 1.8 - v
-              : air
-                ? 0.26 + strike * 1.5
-                : -v * 0.87 + strike * 1.65 - 0.12,
-          0,
-          s *
-            (swing && i === 2
-              ? 0.23
-              : air
-                ? 1.23 - punch
-                : 0.24 + Math.abs(v) * 0.13),
-        );
+      rot(
+        joint("arm" + i),
+        swing && i === 2
+          ? 2.86
+          : climb
+            ? 1.8 - v
+            : air
+              ? 0.26 + strike * 1.5
+              : -v * 0.87 + strike * 1.65 - 0.12,
+        0,
+        s *
+          (swing && i === 2
+            ? 0.23
+            : air
+              ? 1.23 - punch
+              : 0.24 + Math.abs(v) * 0.13),
+      );
       rot(
         joint("elbow" + i),
-        swing && i === 2
-          ? 0.075
-          : air
-            ? 0.53
-            : 0.36 + run * 0.8 - strike * 0.64,
+        swing && i === 2 ? 0.12 : air ? 0.53 : 0.36 + run * 0.8 - strike * 0.64,
       );
       rot(
         joint("leg" + i),
-        air && !climb
-          ? (i === 0 ? 1.42 : 0.24) + flip * 0.45 + arc * 0.45
-          : 0.14 + v + dodge * 0.88 + brace * 0.86 + (climb ? 0.65 : 0),
+        air
+          ? (i === 0 ? 1.42 : 0.24) + flip * 0.45
+          : 0.14 + v + dodge * 0.88 + (climb ? 0.65 : 0),
         0,
-        s * (air && !climb ? 0.39 : 0.19 + dodge * 0.42),
+        s * (air ? 0.39 : 0.19 + dodge * 0.42),
       );
       rot(
         joint("knee" + i),
-        air && !climb
+        air
           ? i === 0
             ? -1.63
             : -0.74
-          : -0.22 - Math.max(0, v) * 0.9 - dodge * 1.2 - brace * 1.46,
-      );
-    }
-    if (swing && anchor) {
-      localAim.copy(anchor);
-      spine.worldToLocal(localAim).sub(shoulder.position).normalize();
-      shoulder.quaternion.slerp(
-        new T.Quaternion().setFromUnitVectors(down, localAim),
-        1 - Math.exp(-dt * 34),
+          : -0.22 - Math.max(0, v) * 0.9 - dodge * 1.2,
       );
     }
   }

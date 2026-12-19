@@ -1,7 +1,6 @@
 import { materials, facade, walls } from "./materials";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three/webgpu";
-import { addSolid, clearSolids } from "./solids";
 import R from "@dimforge/rapier3d-compat";
 export const V = T.Vector3,
   clamp = T.MathUtils.clamp;
@@ -72,7 +71,6 @@ export interface Block {
 export const blocks: Block[] = [],
   cell = (x: number, z: number) => blocks.find((b) => b.x === x && b.z === z);
 export async function city(scene: T.Scene, world: R.World) {
-  clearSolids();
   blocks.length = 0;
   seed = 371;
   const fog = (scene.fog = new T.FogExp2(0xf297a7, 0.003));
@@ -266,7 +264,9 @@ export async function city(scene: T.Scene, world: R.World) {
                 : Math.round(7 + rand() ** 2 * (Math.abs(j) < 9 ? 38 : 21)) * 4,
             w = i === 0 && j === 0 ? 22 : 18 + Math.floor(rand() * 5);
           blocks.push({ x, z, h, w });
-          addSolid(world, x, h / 2, z, w * 2, h, w * 2, true);
+          world.createCollider(
+            R.ColliderDesc.cuboid(w, h / 2, w).setTranslation(x, h / 2, z),
+          );
           lots[(h > 76 ? 0 : 3) + Math.floor(rand() * 3)].push([
             x,
             h / 2,
@@ -348,7 +348,6 @@ export async function city(scene: T.Scene, world: R.World) {
                 4.85,
                 0x302537,
               ]);
-            addSolid(world, u, h + 4.1, v, 4.65, 8.2, 4.65, true);
           }
           if (h > 110) {
             lit.push([x, h + 26, z, 0.7, 0.88, 0.7]);
@@ -368,9 +367,13 @@ export async function city(scene: T.Scene, world: R.World) {
               [x, h + 7, z, 15, 3, 14, 0x433c5b],
               [x, h + 16, z, 0.6, 20, 0.6, 0x726a81],
             );
-            addSolid(world, x, h + 3, z, 21, 6, 20, true);
-            addSolid(world, x, h + 7.25, z, 15, 2.5, 14, true);
-            addSolid(world, x, h + 17.25, z, 0.6, 17.5, 0.6);
+            world.createCollider(
+              R.ColliderDesc.cuboid(10.5, 4.25, 10).setTranslation(
+                x,
+                h + 4.25,
+                z,
+              ),
+            );
           }
           for (let k = 0; k < 5; k++) {
             const u = x + rand() * 20 - 10,
@@ -391,7 +394,6 @@ export async function city(scene: T.Scene, world: R.World) {
                 0.06,
                 0x777d8a,
               ]);
-            addSolid(world, u, h + 0.65, v, 3, 1.3, 2);
           }
           for (let s of [-1, 1]) {
             sign.push(
@@ -433,11 +435,8 @@ export async function city(scene: T.Scene, world: R.World) {
         [s * i, 53, 0, 7, 5, 22, 0xa74842],
         [s * i, 39, 0, 7, 4, 22, 0xa74842],
       );
-      for (let y of [39, 53])
-        addSolid(world, s * i, y, 0, 7, y === 39 ? 4 : 5, 22, true);
       for (let z of [-9, 9]) {
         bridge.push([s * i, 25, z, 6, 64, 4, 0xb35342]);
-        addSolid(world, s * i, 25, z, 6, 64, 4, true);
       }
     }
     for (let k = 770; k < 1312; k += 6) {

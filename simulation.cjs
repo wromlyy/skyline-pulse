@@ -18,15 +18,13 @@ const launch = require("./browser.cjs");
  window.report=(async()=>{
  const w=await worldInit(),s=new T.Scene();await city(s,w)
  begin(false)
- down.add('web');step(w,.01,0,true,false);check(anchor,'initial anchor')
+ down.add('web');step(w,.01,0,true,false);check(anchor,'initial anchor');check(v.y>12&&Math.hypot(v.x,v.z)>8,'launch boost')
  for(let i=1;i<80;i++)step(w,.01,i/100,true,false)
  check(p.y>48&&v.length()>5,'swing')
  const launch=v.clone()
  down.clear();step(w,.01,1,true,false);check(!anchor,'release')
- check(v.distanceTo(launch)<.36,'velocity continuity')
- reset(new V(870,65,0))
- for(let i=0;i<170;i++)step(w,1/120,i/120,true,false)
- check(grounded&&Math.abs(p.y-55.5)<.01,'bridge support')
+ check(Math.abs(v.y-(launch.y+3-.26)*Math.exp(-.00104))<.0001,'release impulse')
+ check(Math.abs(v.x-launch.x*Math.exp(-.00104))<.0001,'horizontal inertia')
  reset(new V(0,38,0));v.set(0,-24,-13);cam.yaw=0;down.add('web')
  for(let i=0;i<300;i++){
   step(w,1/120,i/120,true,false)

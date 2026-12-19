@@ -1,4 +1,3 @@
-import { silk, chase } from "./motion";
 import { WebGLRenderer } from "three";
 import * as T from "three/webgpu";
 import { city, clamp, V } from "./city";
@@ -24,7 +23,6 @@ import {
   v,
   spawn,
   step,
-  HZ,
   anchor,
   climb,
   dodge,
@@ -103,9 +101,11 @@ async function boot() {
   const rim = new T.PointLight(0x45dfff, 19, 8),
     red = new T.PointLight(0xff103e, 23, 9);
   scene.add(rim, red);
-  const drawSilk = silk(scene),
-    track = chase(camera, world);
-  let accumulated = 0;
+  const strand = new T.Mesh(
+    new T.CylinderGeometry(0.015, 0.024, 1, 7),
+    new T.MeshBasicMaterial({ color: 0xe0fbff }),
+  );
+  scene.add(strand);
   const beacon = new T.Mesh(
       new T.OctahedronGeometry(1),
       new T.MeshBasicMaterial({ color: 0x3cfeff, wireframe: true }),
@@ -151,7 +151,7 @@ async function boot() {
     play();
   };
   panel(get("mode", null) === null ? "choose" : "main");
-
+  const up = new V(0, 1, 0);
   function frame() {
     let now = performance.now(),
       dt = clamp((now - prev) * 0.001, 0.001, 0.088);
@@ -169,21 +169,20 @@ async function boot() {
       sample = now;
     }
     if (running) {
-      accumulated += dt;
-      const fixed = 1 / HZ;
-      const ticks = Math.floor(accumulated * HZ);
-      if (ticks) {
-        accumulated -= ticks * fixed;
-        const blocked = foes.some(
-          (f) => f.g.position.distanceToSquared(p) < 441,
-        );
-        for (let i = 0; i < ticks; i++) {
-          time += fixed;
-          if (!cinema) step(world, fixed, time, i === 0, blocked);
-        }
-        story(scene, fixed * ticks, time);
-        pressed.clear();
+      time += dt;
+      if (!cinema) {
+        const count = Math.ceil(dt * 100);
+        for (let i = 0; i < count; i++)
+          step(
+            world,
+            dt / count,
+            time,
+            i === 0,
+            !!foes.length && foes.some((f) => f.g.position.distanceTo(p) < 21),
+          );
       }
+      story(scene, dt, time);
+      pressed.clear();
       if (time - lastSave > 4) {
         checkpoint();
         lastSave = time;
@@ -220,7 +219,25 @@ async function boot() {
         combo,
         false,
       );
-      track(dt, cinema);
+      const look = p.clone();
+      look.y += 1.31;
+      const yaw = cinema ? cam.yaw + cinema * 1.28 : cam.yaw,
+        pitch = cinema ? 0.29 : cam.pitch,
+        dist = cinema ? 4.1 : 5 + Math.min(3, v.length() * 0.067);
+      const dest = new V(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch),
+      )
+        .multiplyScalar(dist)
+        .add(look);
+      dest.y = Math.max(0.45, dest.y);
+      let hit = ray(world, look, dest);
+      if (hit) dest.copy(hit).lerp(look, 0.08);
+      camera.position.copy(dest);
+      camera.lookAt(look);
+      camera.fov +=
+        (62 + Math.min(v.length() * 0.45, 19) - camera.fov) * dt * 5;
     } else {
       const portrait = camera.aspect < 0.8;
       body.position.copy(spawn);
@@ -255,7 +272,14 @@ async function boot() {
     rim.position.copy(body.position).add(new V(1.5, 2.7, 0.7));
     red.position.copy(body.position).add(new V(-1.6, 1.7, -1.2));
     const end = webTarget || anchor;
-    drawSilk(hero.wrist(), running ? end : null, time);
+    strand.visible = !!end && running;
+    if (end) {
+      let start = hero.wrist(),
+        dir = end.clone().sub(start);
+      strand.position.lerpVectors(start, end, 0.5);
+      strand.scale.y = dir.length();
+      strand.quaternion.setFromUnitVectors(up, dir.normalize());
+    }
     beacon.visible = ring.visible = running && !foes.length;
     beacon.position.copy(target);
     beacon.position.y = 2.4 + 0.35 * Math.sin(time * 3);
