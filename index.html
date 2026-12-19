@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+  /><link rel="icon" href="data:," /><title>ПУЛЬС • Нью-Йорк</title>
+  <link rel="stylesheet" href="style.css" />
+  <canvas id="view"></canvas>
+  <div id="film"></div>
+  <svg width="0" height="0" style="position: absolute">
+    <symbol id="bug" viewBox="-50 -52 100 104">
+      <path
+        fill="currentColor"
+        d="M-6 -12L-9 -24L0 -17L9 -24L6 -12L10 -9L33 -21L27 -50L40 -19L14 -5L42 -11L50 -34L48 -5L14 0L43 9L42 35L37 14L10 5L30 24L23 50L24 26L6 12L0 34L-6 12L-24 26L-23 50L-30 24L-10 5L-37 14L-42 35L-43 9L-14 0L-48 -5L-50 -34L-42 -11L-14 -5L-40 -19L-27 -50L-33 -21L-10 -9Z"
+      />
+    </symbol>
+  </svg>
+  <div id="menu">
+    <section>
+      <header>
+        <svg><use href="#bug" /></svg> МАЙЛЗ МОРАЛЕС
+      </header>
+      <h1>ПУЛЬС</h1>
+      <h3>НЬЮ-ЙОРК &nbsp; / &nbsp; 21:09</h3>
+      <div id="load">Загрузка города…</div>
+      <div id="choose" hidden>
+        <small>ВЫБЕРИ УПРАВЛЕНИЕ</small>
+        <div class="row">
+          <button id="pc">PC MODE</button
+          ><button id="mobile">MOBILE MODE</button>
+        </div>
+      </div>
+      <div id="main" hidden>
+        <button class="primary" id="resume">Продолжить</button
+        ><button id="start">Новая игра</button>
+        <button id="options">Настройки</button
+        ><button id="switch">Управление</button>
+      </div>
+      <div id="settings" hidden>
+        <button id="back">← Назад</button>
+        <label
+          >Графика<select id="quality">
+            <option>Авто</option>
+            <option>Mobile Low</option>
+            <option>Mobile Medium</option>
+            <option>Mobile High</option>
+            <option>PC Medium</option>
+            <option>PC High</option>
+            <option>PC Ultra</option>
+          </select></label
+        >
+        <label
+          >Погода<select id="weather">
+            <option>Цикл</option>
+            <option>Ясно</option>
+            <option>Дождь</option>
+            <option>Туман</option>
+          </select></label
+        >
+        <label>Эффекты<input id="fx" type="range" /></label
+        ><label>Музыка<input id="music" type="range" /></label>
+        <div id="bindings"></div>
+      </div>
+    </section>
+  </div>
+  <div id="hud" hidden>
+    <div id="stats">
+      <b id="level"></b>
+      <div class="bar"><i id="health"></i></div>
+      <div class="bar power"><i id="energy"></i></div>
+    </div>
+    <div id="task"></div>
+    <div id="marker"></div>
+    <canvas id="map" width="300" height="300"></canvas>
+    <div id="hint"></div>
+    <div id="dialog"></div>
+    <div id="touch">
+      <div id="pad"><i></i></div>
+      <button data-k="web">Сеть</button><button data-k="jump">↑</button
+      ><button data-k="hit">Удар</button><button data-k="run">»</button
+      ><button data-k="evade">Уход</button><button data-k="use">Дело</button>
+    </div>
+    <button id="pause" aria-label="Меню">Ⅱ</button>
+  </div>
+  <button id="full" title="Полный экран" aria-label="Полный экран">⛶</button>
+  <script type="module" src="app.js"></script>
+</html>
