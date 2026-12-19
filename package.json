@@ -1,0 +1,23 @@
+{
+  "name": "skyline",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node test.cjs && node test.cjs mobile && node simulation.cjs",
+    "build": "node suit.cjs && tsc && esbuild game.ts --bundle --minify --format=esm --outfile=web/app.js",
+    "start": "python -m http.server 8080 --bind 127.0.0.1 --directory web"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.18.0",
+    "@types/three": "^0.180.0",
+    "esbuild": "^0.25.11",
+    "three": "^0.180.0",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
