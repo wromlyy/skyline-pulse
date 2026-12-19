@@ -21,7 +21,18 @@ const launch = require("./browser.cjs");
  down.add('web');step(w,.01,0,true,false);check(anchor,'initial anchor')
  for(let i=1;i<80;i++)step(w,.01,i/100,true,false)
  check(p.y>48&&v.length()>5,'swing')
+ const launch=v.clone()
  down.clear();step(w,.01,1,true,false);check(!anchor,'release')
+ check(v.distanceTo(launch)<.36,'velocity continuity')
+ reset(new V(870,65,0))
+ for(let i=0;i<170;i++)step(w,1/120,i/120,true,false)
+ check(grounded&&Math.abs(p.y-55.5)<.01,'bridge support')
+ reset(new V(0,38,0));v.set(0,-24,-13);cam.yaw=0;down.add('web')
+ for(let i=0;i<300;i++){
+  step(w,1/120,i/120,true,false)
+  check(Number.isFinite(v.length())&&p.y>=0,'dive')
+ }
+ down.clear()
  reset(new V(8,0,32));cam.yaw=Math.PI/2;down.add('up')
  for(let i=0;i<100;i++)step(w,.01,i*.01,true,false)
  check(climb&&p.y>5,'wall')
@@ -49,7 +60,7 @@ const launch = require("./browser.cjs");
  })()`,
       },
     );
-    await page.route("**/app.js", (r) =>
+    await page.route("**/app.js*", (r) =>
       r.fulfill({ body: result, contentType: "application/javascript" }),
     );
     await page.goto("http://127.0.0.1:8080/");

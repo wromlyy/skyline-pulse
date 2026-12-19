@@ -1,5 +1,7 @@
+import { materials, facade, walls } from "./materials";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import * as T from "three/webgpu";
+import { addSolid, clearSolids } from "./solids";
 import R from "@dimforge/rapier3d-compat";
 export const V = T.Vector3,
   clamp = T.MathUtils.clamp;
@@ -61,51 +63,6 @@ function batch(
   scene.add(mesh);
   return mesh;
 }
-function facade(i: number) {
-  const glass = i < 3;
-  return paint(512, 1024, (c) => {
-    c.fillStyle = [
-      "#414560",
-      "#354761",
-      "#655973",
-      "#673f51",
-      "#766862",
-      "#534a63",
-    ][i];
-    c.fillRect(0, 0, 512, 1024);
-    for (let j = 0; j < 32; j++)
-      for (let k = 0; k < 16; k++) {
-        let x = k * 32,
-          y = j * 32,
-          p = glass ? 1 : 6,
-          f = glass ? 1 : 5;
-        c.fillStyle = "#111528";
-        c.fillRect(x + p, y + f, 32 - p * 2, 32 - 2 * f);
-        const lit = rand() < 0.21;
-        c.fillStyle = lit
-          ? ["#ffbb7b", "#fff6d3", "#ffc7ac", "#a0e6ff"][Math.floor(rand() * 4)]
-          : ["#242d50", "#28314c", "#5d647b", "#485876"][
-              Math.floor(rand() * 4)
-            ];
-        c.fillRect(x + p + 1, y + f + 2, 30 - p * 2, 29 - 2 * f);
-        c.fillStyle = "#0d122754";
-        c.fillRect(x + 15, y + f, 2, 32 - 2 * f);
-        c.fillRect(x + p, y + f, 32 - p * 2, rand() * 12);
-        if (!glass) {
-          c.fillStyle = "#e1c7b366";
-          c.fillRect(x + 3, y + 27, 26, 2);
-        }
-        if (lit) {
-          c.fillStyle = "#242441aa";
-          c.fillRect(x + 9, y + 17, rand() * 15, 10);
-        }
-      }
-    for (let j = 0; j < 30000; j++) {
-      c.fillStyle = rand() < 0.5 ? "#fff1" : "#0002";
-      c.fillRect(rand() * 512, rand() * 1024, 2, 2);
-    }
-  });
-}
 export interface Block {
   x: number;
   z: number;
@@ -115,33 +72,19 @@ export interface Block {
 export const blocks: Block[] = [],
   cell = (x: number, z: number) => blocks.find((b) => b.x === x && b.z === z);
 export async function city(scene: T.Scene, world: R.World) {
+  clearSolids();
+  blocks.length = 0;
+  seed = 371;
   const fog = (scene.fog = new T.FogExp2(0xf297a7, 0.003));
-  const skytex = paint(2048, 1024, (c) => {
-    let g = c.createLinearGradient(0, 130, 0, 600);
-    ["#241b59", "#5b5392", "#c287b0", "#ffb18e", "#fe7366"].forEach(
-      (color, i) => g.addColorStop([0, 0.37, 0.66, 0.82, 1][i], color),
-    );
-    c.fillStyle = g;
-    c.fillRect(0, 0, 2048, 1024);
-    for (let i = 0; i < 700; i++) {
-      let x = rand() * 2048,
-        y = rand() * 370 + 100;
-      c.fillStyle = rand() < 0.5 ? "#ffdfcf12" : "#75549811";
-      for (let j = 0; j < 9; j++) {
-        c.beginPath();
-        c.ellipse(
-          x + rand() * 125,
-          y + rand() * 10,
-          rand() * 82,
-          rand() * 6,
-          0.02,
-          0,
-          7,
-        );
-        c.fill();
-      }
-    }
-  });
+  const {
+    sky: skytex,
+    roof,
+    brick,
+    asphalt,
+    roadRough,
+    roadNormal,
+  } = await materials();
+  seed = 892757638;
   const sky = new T.Mesh(
     new T.SphereGeometry(1480, 48, 36),
     new T.MeshBasicMaterial({
@@ -151,13 +94,14 @@ export async function city(scene: T.Scene, world: R.World) {
       depthWrite: false,
     }),
   );
+  sky.rotation.y = 1.03;
   sky.renderOrder = -5;
   scene.add(sky);
   const glow = paint(256, 256, (c) => {
     let g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
     g.addColorStop(0, "#fffbe1");
-    g.addColorStop(0.23, "#ffffe9");
-    g.addColorStop(0.24, "#ff965abf");
+    g.addColorStop(0.109, "#ffffe9");
+    g.addColorStop(0.119, "#ff985ec2");
     g.addColorStop(1, "#ff524000");
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 256);
@@ -171,9 +115,9 @@ export async function city(scene: T.Scene, world: R.World) {
     }),
   );
   scene.add(disc);
-  disc.scale.setScalar(650);
-  const hemi = new T.HemisphereLight(0xffedff, 0x9b87db, 1.8),
-    sun = new T.DirectionalLight(0xffb16f, 3);
+  disc.scale.setScalar(610);
+  const hemi = new T.HemisphereLight(0xe2e7ff, 0x846eb0, 1.8),
+    sun = new T.DirectionalLight(0xffbc80, 3);
   scene.add(hemi, sun, sun.target);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -185,7 +129,8 @@ export async function city(scene: T.Scene, world: R.World) {
     far: 500,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = 0.09;
+  sun.shadow.normalBias = 0.048;
+  sun.shadow.bias = -0.00016;
   sun.shadow.mapSize.setScalar(1024);
   const env = paint(512, 256, (c) => {
     c.drawImage(skytex.image, 0, 0, 512, 256);
@@ -197,16 +142,20 @@ export async function city(scene: T.Scene, world: R.World) {
   env.mapping = T.EquirectangularReflectionMapping;
   scene.environment = env;
   scene.environmentIntensity = 0.65;
-  const road = paint(1024, 1024, (c) => {
+  const road = paint(2048, 2048, (c) => {
+    c.scale(2, 2);
     c.fillStyle = "#333447";
     c.fillRect(0, 0, 1024, 1024);
-    for (let i = 0; i < 80000; i++) {
-      c.fillStyle = rand() < 0.5 ? "#0002" : "#fff1";
-      c.fillRect(rand() * 1024, rand() * 1024, 3, 3);
-    }
+    c.globalAlpha = 0.84;
+    for (let x = 0; x < 6; x++)
+      for (let y = 0; y < 6; y++)
+        c.drawImage(asphalt.image, (x * 1024) / 6, (y * 1024) / 6, 171, 171);
+    c.globalAlpha = 1;
     for (let i = 0; i < 4; i++) {
       c.translate(1024, 0);
       c.rotate(Math.PI / 2);
+      c.fillStyle = "#0b08121d";
+      for (let k of [16, 44, 77, 101]) c.fillRect(0, k, 1024, 9);
       c.fillStyle = "#a99eaf";
       c.fillRect(120, 120, 784, 6);
       c.fillStyle = "#f5b040";
@@ -218,7 +167,7 @@ export async function city(scene: T.Scene, world: R.World) {
         c.fillRect(128, 1018 - j * 12, 32, 6);
       }
     }
-    c.fillStyle = "#868193";
+    c.fillStyle = "#868193ce";
     c.fillRect(123, 123, 778, 778);
     c.strokeStyle = "#4c4b664a";
     for (let j = 0; j < 25; j++)
@@ -228,7 +177,13 @@ export async function city(scene: T.Scene, world: R.World) {
   road.repeat.set(24, 36);
   const ground = new T.Mesh(
     new T.PlaneGeometry(1536, 2304),
-    new T.MeshStandardMaterial({ map: road, roughness: 0.76 }),
+    new T.MeshStandardMaterial({
+      map: road,
+      roughness: 0.8,
+      normalMap: roadNormal,
+      roughnessMap: roadRough,
+      normalScale: new T.Vector2(0.45, 0.45),
+    }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -239,17 +194,13 @@ export async function city(scene: T.Scene, world: R.World) {
   world.createCollider(
     R.ColliderDesc.cuboid(768, 1, 1152).setTranslation(0, -1, 0),
   );
-  const mats = Array.from({ length: 6 }, (_, i) => {
-    let map = facade(i);
-    return new T.MeshStandardMaterial({
-      map,
-      emissiveMap: map,
-      emissive: 0xffddbd,
-      emissiveIntensity: 0.32,
-      metalness: i < 3 ? 0.55 : 0.1,
-      roughness: i < 3 ? 0.21 : 0.72,
-    });
-  });
+  // Retain the original street grid and all existing save coordinates.
+  seed = 181019176;
+  const mats = Array.from({ length: 6 }, (_, i) => facade(i, brick));
+  const trim = new T.MeshStandardMaterial({ metalness: 0.52, roughness: 0.34 });
+  const lamps = new T.MeshBasicMaterial({ color: 0xffe3bd });
+  const tankGeom = new T.CylinderGeometry(0.5, 0.5, 1, 14);
+  const coneGeom = new T.ConeGeometry(0.5, 1, 14);
   const plain = new T.MeshStandardMaterial(),
     leaf = new T.IcosahedronGeometry(1, 1);
   const signage = paint(1024, 96, (c) => {
@@ -272,6 +223,11 @@ export async function city(scene: T.Scene, world: R.World) {
       chunks.push({ g, near, x: (a + 3) * 64, z: (b + 3) * 64 });
       let lots: Batch[][] = mats.map(() => []),
         roofs: Batch[] = [],
+        slabs: Batch[] = [],
+        ribs: Batch[] = [],
+        tanks: Batch[] = [],
+        caps: Batch[] = [],
+        lit: Batch[] = [],
         detail: Batch[] = [],
         trees: Batch[] = [],
         sign: Batch[] = [];
@@ -310,9 +266,7 @@ export async function city(scene: T.Scene, world: R.World) {
                 : Math.round(7 + rand() ** 2 * (Math.abs(j) < 9 ? 38 : 21)) * 4,
             w = i === 0 && j === 0 ? 22 : 18 + Math.floor(rand() * 5);
           blocks.push({ x, z, h, w });
-          world.createCollider(
-            R.ColliderDesc.cuboid(w, h / 2, w).setTranslation(x, h / 2, z),
-          );
+          addSolid(world, x, h / 2, z, w * 2, h, w * 2, true);
           lots[(h > 76 ? 0 : 3) + Math.floor(rand() * 3)].push([
             x,
             h / 2,
@@ -321,39 +275,124 @@ export async function city(scene: T.Scene, world: R.World) {
             h,
             2 * w,
           ]);
-          roofs.push([
+          slabs.push([
             x,
             h - 0.19,
             z,
             w * 2 + 0.45,
             0.44,
             w * 2 + 0.45,
-            0x635e72,
+            0xb4a9ba,
           ]);
+          const design = Math.abs(i * 7 + j * 3) % 5;
+          const edge = h > 76 ? 0x52617a : 0x8e807b;
+          for (let face of [-1, 1]) {
+            const band = (
+              y: number,
+              t: number,
+              color: number,
+              depth = 0.33,
+            ) => {
+              ribs.push(
+                [x, y, z + face * w, w * 2 + 0.25, t, depth, color],
+                [x + face * w, y, z, depth, t, w * 2 + 0.25, color],
+              );
+            };
+            band(h - 0.6, 0.65, edge, 0.78);
+            band(h - 1.8, 0.28, edge);
+            band(5.6, 0.53, 0x49445a, 0.86);
+            if (h > 76) {
+              for (let u = -w; u <= w; u += w / (design === 2 ? 4 : 2)) {
+                ribs.push(
+                  [x + u, h / 2, z + face * w, 0.36, h, 0.51, edge],
+                  [x + face * w, h / 2, z + u, 0.51, h, 0.36, edge],
+                );
+              }
+              for (let y = 20; y < h - 5; y += design === 4 ? 12 : 28)
+                band(y, 0.42, edge);
+            } else {
+              band(9, 0.35, edge);
+              band(h - 5, 0.24, edge);
+              for (let u of [-w, w])
+                ribs.push([x + u, h / 2, z + face * w, 0.73, h, 0.73, edge]);
+            }
+            if (h > 90 && design < 3)
+              lit.push(
+                [x, h - 1.3, z + face * (w + 0.22), w * 2, 0.18, 0.14],
+                [x + face * (w + 0.22), h - 1.3, z, 0.14, 0.18, w * 2],
+              );
+          }
+          if (h <= 76 && design <= 1) {
+            const u = x - w + 6,
+              v = z + w - 6;
+            tanks.push([u, h + 5.2, v, 4.7, 5.8, 4.7, 0x775443]);
+            caps.push([u, h + 8.94, v, 5.4, 1.7, 5.4, 0x3b394b]);
+            for (let a of [-1, 1])
+              for (let b of [-1, 1])
+                ribs.push([
+                  u + a * 1.42,
+                  h + 1.3,
+                  v + b * 1.42,
+                  0.18,
+                  2.6,
+                  0.18,
+                  0x322937,
+                ]);
+            for (let k = 0; k < 5; k++)
+              tanks.push([
+                u,
+                h + 2.6 + k * 1.28,
+                v,
+                4.85,
+                0.12,
+                4.85,
+                0x302537,
+              ]);
+            addSolid(world, u, h + 4.1, v, 4.65, 8.2, 4.65, true);
+          }
           if (h > 110) {
+            lit.push([x, h + 26, z, 0.7, 0.88, 0.7]);
+            for (let k = 0; k < 3; k++)
+              ribs.push([
+                x,
+                h + 2 + k * 2.8,
+                z,
+                21.6 - k * 1.7,
+                0.48,
+                20.6 - k * 1.7,
+                edge,
+              ]);
+
             roofs.push(
               [x, h + 3, z, 21, 6, 20, 0x58516b],
               [x, h + 7, z, 15, 3, 14, 0x433c5b],
               [x, h + 16, z, 0.6, 20, 0.6, 0x726a81],
             );
-            world.createCollider(
-              R.ColliderDesc.cuboid(10.5, 4.25, 10).setTranslation(
-                x,
-                h + 4.25,
-                z,
-              ),
-            );
+            addSolid(world, x, h + 3, z, 21, 6, 20, true);
+            addSolid(world, x, h + 7.25, z, 15, 2.5, 14, true);
+            addSolid(world, x, h + 17.25, z, 0.6, 17.5, 0.6);
           }
-          for (let k = 0; k < 5; k++)
-            detail.push([
-              x + rand() * 20 - 10,
-              h + 0.65,
-              z + rand() * 20 - 10,
-              3,
-              1.3,
-              2,
-              0x99929a,
-            ]);
+          for (let k = 0; k < 5; k++) {
+            const u = x + rand() * 20 - 10,
+              v = z + rand() * 20 - 10;
+            if (h > 110) continue;
+            detail.push(
+              [u, h + 0.65, v, 3, 1.3, 2, 0x9496a3],
+              [u, h + 1.31, v, 2.7, 0.08, 1.76, 0x464858],
+              [u, h + 0.62, v + 1, 2.8, 0.9, 0.05, 0x383944],
+            );
+            for (let k = 0; k < 4; k++)
+              detail.push([
+                u,
+                h + 0.33 + k * 0.18,
+                v + 1.04,
+                2.81,
+                0.055,
+                0.06,
+                0x777d8a,
+              ]);
+            addSolid(world, u, h + 0.65, v, 3, 1.3, 2);
+          }
           for (let s of [-1, 1]) {
             sign.push(
               [x, 4, z + s * w, 29, 2.65, 0.42],
@@ -367,9 +406,16 @@ export async function city(scene: T.Scene, world: R.World) {
           }
         }
       lots.forEach((l, i) => {
-        if (l.length) batch(g, l, mats[i]);
+        if (l.length) walls(g, l, mats[i]);
       });
       batch(g, roofs, plain);
+      batch(g, slabs, roof);
+      batch(near, ribs, trim);
+      if (lit.length) batch(g, lit, lamps).castShadow = false;
+      if (tanks.length) {
+        batch(g, tanks, plain, tankGeom);
+        batch(g, caps, trim, coneGeom);
+      }
       batch(near, detail, plain);
       batch(near, sign, shop);
       if (trees.length) batch(g, trees, plain, leaf);
@@ -387,7 +433,12 @@ export async function city(scene: T.Scene, world: R.World) {
         [s * i, 53, 0, 7, 5, 22, 0xa74842],
         [s * i, 39, 0, 7, 4, 22, 0xa74842],
       );
-      for (let z of [-9, 9]) bridge.push([s * i, 25, z, 6, 64, 4, 0xb35342]);
+      for (let y of [39, 53])
+        addSolid(world, s * i, y, 0, 7, y === 39 ? 4 : 5, 22, true);
+      for (let z of [-9, 9]) {
+        bridge.push([s * i, 25, z, 6, 64, 4, 0xb35342]);
+        addSolid(world, s * i, 25, z, 6, 64, 4, true);
+      }
     }
     for (let k = 770; k < 1312; k += 6) {
       let h = 8 + 46 * ((k - 1030) / 160) ** 2;
@@ -521,27 +572,31 @@ export async function city(scene: T.Scene, world: R.World) {
       wet = weather === 2 || (!weather && time % 165 > 115),
       mist = weather === 3 || (!weather && time % 165 > 90 && !wet);
     sky.position.copy(cam);
+    sky.position.y += 119;
+    scene.environmentIntensity = 0.22 + t * 0.82;
+    roof.roughness = wet ? 0.27 : 0.87;
+    ground.material.metalness = wet ? 0.4 : 0.07;
     sky.material.color
-      .set(0x34286a)
-      .lerp(new T.Color(wet ? 0x9498be : 0xffffff), t);
-    fog.color.set(0x29214c).lerp(new T.Color(wet ? 0x8e82a8 : 0xf5a6ad), t);
+      .set(0x2f3675)
+      .lerp(new T.Color(wet ? 0x8494b9 : 0xffddde), t);
+    fog.color.set(0x29214c).lerp(new T.Color(wet ? 0x8e82a8 : 0xffb591), t);
     fog.density =
-      (mist ? 0.006 : wet ? 0.004 : 0.00265) + (q === 1 ? 0.0017 : 0);
+      (mist ? 0.006 : wet ? 0.004 : 0.00233) + (q === 1 ? 0.0017 : 0);
     disc.position.copy(cam).add(new V(-430, day * 800, -970));
     disc.visible = !wet && day > -0.12;
     sun.position.copy(p).add(new V(-83, Math.max(45, day * 162), -148));
     sun.target.position.copy(p);
-    sun.intensity = wet ? 0.4 : 3.1 * t;
-    hemi.intensity = 0.68 + t * 1.22;
+    sun.intensity = wet ? 0.45 : 4.5 * t;
+    hemi.intensity = 0.47 + t * 1.4;
     ground.material.roughness = wet ? 0.18 : 0.76;
     rain.visible = wet;
     rain.position.copy(cam);
     rain.position.y -= 12 + ((time * 22) % 17);
-    mats.forEach((m) => (m.emissiveIntensity = 0.22 + (1 - t) * 0.58));
+    mats.forEach((m) => (m.emissiveIntensity = 0.56 + (1 - t) * 1.62));
     chunks.forEach(({ g, near, x, z }) => {
       let d = Math.hypot(p.x - x, p.z - z);
       g.visible = d < (q <= 2 ? 670 : 1080);
-      near.visible = d < (q <= 2 ? 300 : 460);
+      near.visible = d < (q <= 2 ? 344 : 492);
     });
     traffic.forEach((v, i) => {
       v.z += dt * 13 * v.s;

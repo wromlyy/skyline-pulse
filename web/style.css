@@ -35,9 +35,7 @@ body {
   pointer-events: none;
 }
 #film {
-  background:
-    radial-gradient(ellipse, transparent 48%, #08041c66),
-    repeating-linear-gradient(0deg, #18082508 0 1px, transparent 1px 4px);
+  background: radial-gradient(ellipse, transparent 47%, #08041c52);
   mix-blend-mode: multiply;
 }
 #menu {
